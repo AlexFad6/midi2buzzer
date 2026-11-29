@@ -24,7 +24,7 @@ def main():
     parser.add_argument(
         "--target",
         choices=("k230", "arduino", "esp32"),
-        required=True,
+        default=None,
         help="输出平台：k230、arduino 或 esp32",
     )
     parser.add_argument(
@@ -42,9 +42,6 @@ def main():
     parser.add_argument("--list-tracks", action="store_true", help="列出所有轨道信息")
     parser.add_argument("--out", help="输出文件路径，默认同名并使用目标平台对应后缀")
     args = parser.parse_args()
-
-    if args.target == "k230" and args.format:
-        parser.error("--format 仅适用于 arduino 和 esp32 target")
 
     mid = mido.MidiFile(args.midi)
     tempo_map = build_tempo_map(mid)
@@ -66,6 +63,11 @@ def main():
             else:
                 print(f"  [{index}] {name}  音符数=0")
         return
+
+    if args.target is None:
+        parser.error("转换 MIDI 时必须指定 --target")
+    if args.target == "k230" and args.format:
+        parser.error("--format 仅适用于 arduino 和 esp32 target")
 
     index = choose_track(tracks_notes, args.track)
     notes = tracks_notes[index]

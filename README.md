@@ -10,10 +10,10 @@
 python -m pip install -r requirements.txt
 ```
 
-列出 MIDI 轨道（`--target` 为必选参数）：
+列出 MIDI 轨道时不需要指定 `--target`：
 
 ```bash
-python main.py song.mid --target k230 --list-tracks
+python main.py song.mid --list-tracks
 ```
 
 转换 MIDI，按目标平台生成对应文件：
