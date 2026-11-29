@@ -6,7 +6,7 @@ from pathlib import Path
 
 import mido
 
-from backends.k230 import format_output
+from backends import arduino, esp32, k230
 from core.parser import choose_track, extract_track_notes
 from core.timeline import (
     build_sequence,
@@ -19,8 +19,19 @@ from core.timeline import (
 
 
 def main():
-    parser = argparse.ArgumentParser(description="MIDI → K230 蜂鸣器乐谱")
+    parser = argparse.ArgumentParser(description="MIDI → 蜂鸣器乐谱代码")
     parser.add_argument("midi", help="MIDI 文件路径")
+    parser.add_argument(
+        "--target",
+        choices=("k230", "arduino", "esp32"),
+        required=True,
+        help="输出平台：k230、arduino 或 esp32",
+    )
+    parser.add_argument(
+        "--format",
+        choices=("h", "ino"),
+        help="Arduino/ESP32 输出格式；默认分别为 h 和 ino",
+    )
     parser.add_argument("--track", default="auto", help="轨道索引或 auto（默认）")
     parser.add_argument(
         "--quantize", type=int, default=16,
@@ -29,8 +40,11 @@ def main():
     parser.add_argument("--min-ms", type=int, default=30, help="最短音符毫秒，默认 30")
     parser.add_argument("--transpose", type=int, default=0, help="移调半音数，-12 为降八度")
     parser.add_argument("--list-tracks", action="store_true", help="列出所有轨道信息")
-    parser.add_argument("--out", help="输出文件路径，默认与输入文件同名并使用 .py 后缀")
+    parser.add_argument("--out", help="输出文件路径，默认同名并使用目标平台对应后缀")
     args = parser.parse_args()
+
+    if args.target == "k230" and args.format:
+        parser.error("--format 仅适用于 arduino 和 esp32 target")
 
     mid = mido.MidiFile(args.midi)
     tempo_map = build_tempo_map(mid)
@@ -70,11 +84,23 @@ def main():
     track_name = mid.tracks[index].name or "(未命名)"
     average = sum(note[2] for note in notes) / len(notes)
     source_info = f"名称={track_name}, 平均音高={average:.1f}"
-    code = format_output(
-        tune, durations, args.midi, index, source_info, args.quantize
-    )
+    backend = {"k230": k230, "arduino": arduino, "esp32": esp32}[args.target]
+    output_format = args.format or {
+        "k230": "py",
+        "arduino": "h",
+        "esp32": "ino",
+    }[args.target]
+    render_args = (tune, durations, args.midi, index, source_info, args.quantize)
+    if args.target == "k230":
+        code = backend.render(*render_args)
+    else:
+        code = backend.render(*render_args, output_format)
 
-    output_path = Path(args.out) if args.out else Path(args.midi).with_suffix(".py")
+    output_path = (
+        Path(args.out)
+        if args.out
+        else Path(args.midi).with_suffix(f".{output_format}")
+    )
     with output_path.open("w", encoding="utf-8") as output_file:
         output_file.write(code)
     print(f"已写入 {output_path}（{len(tune)} 个音符，轨道 {index}）")

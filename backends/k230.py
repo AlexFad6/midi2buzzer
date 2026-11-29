@@ -1,7 +1,7 @@
 """生成 K230 YbBuzzer 可运行的 Python 乐谱代码。"""
 
 
-def format_output(tune, durt, midi_path, track_idx, source_info, quantize):
+def render(tune, durt, midi_path, track_idx, source_info, quantize):
     lines = []
     lines.append("# ============================================================")
     lines.append("# 由 midi2buzzer.py 自动生成，请勿手改")
